@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Obsidian日記メーカー</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#3a6ea5">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="日記メーカー">
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#ffffff; --text:#222222; --sub:#666666;
+    --accent:#3a6ea5; --accent-text:#ffffff; --border:#dddddd;
+    --danger:#c0392b; --ok:#2e7d32; --input-bg:#fbfbfa;
+  }
+  html[data-theme="dark"]{
+    --bg:#181a1b; --card:#232527; --text:#eeeeee; --sub:#aaaaaa;
+    --accent:#5b8fd4; --accent-text:#0d1117; --border:#3a3d40;
+    --danger:#e57373; --ok:#81c784; --input-bg:#1e2022;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif;
+    font-size:16px; line-height:1.6;
+    overflow-x:hidden; overscroll-behavior:none;
+    touch-action:manipulation;
+    padding-top:env(safe-area-inset-top);
+    padding-bottom:env(safe-area-inset-bottom);
+    padding-left:env(safe-area-inset-left);
+    padding-right:env(safe-area-inset-right);
+    -webkit-user-select:none; user-select:none;
+  }
+  input,textarea{ -webkit-user-select:text; user-select:text; }
+  * { -webkit-touch-callout:none; }
+  button{
+    font-family:inherit; font-size:16px; min-height:44px; min-width:44px;
+    border-radius:10px; border:1px solid var(--border); background:var(--card);
+    color:var(--text); padding:10px 14px; cursor:pointer; margin:4px;
+  }
+  button.primary{ background:var(--accent); color:var(--accent-text); border-color:var(--accent); font-weight:bold;}
+  button.danger{ background:var(--danger); color:#fff; border-color:var(--danger);}
+  button:active{ opacity:0.75; }
+  textarea,input[type="text"],select{
+    width:100%; font-size:16px; padding:10px; border-radius:8px;
+    border:1px solid var(--border); background:var(--input-bg); color:var(--text);
+    margin-top:6px;
+  }
+  textarea{ min-height:110px; resize:vertical; }
+  label{ font-weight:bold; font-size:15px; }
+  header{
+    position:sticky; top:0; z-index:20; background:var(--card);
+    border-bottom:1px solid var(--border); padding:10px 12px;
+  }
+  header h1{ font-size:18px; margin:0 0 2px 0; }
+  .ver{ font-size:12px; color:var(--sub); }
+  .dateRow{ font-size:20px; font-weight:bold; margin:8px 0 4px; }
+  .notice{
+    background:#fff3cd; color:#7a5b00; border-radius:8px; padding:8px; margin:6px 0;
+    font-size:14px;
+  }
+  html[data-theme="dark"] .notice{ background:#4a3c00; color:#ffe082; }
+  nav.tabs{
+    display:flex; gap:6px; padding:6px 8px; background:var(--card);
+    border-bottom:1px solid var(--border); position:sticky; top:0; z-index:19;
+  }
+  nav.tabs button{ flex:1; margin:0; }
+  nav.tabs button.active{ background:var(--accent); color:var(--accent-text); border-color:var(--accent); }
+  main{ padding:10px 12px 90px; max-width:640px; margin:0 auto; }
+  .card{
+    background:var(--card); border:1px solid var(--border); border-radius:12px;
+    padding:10px 12px; margin-bottom:12px;
+  }
+  .sectionHead{
+    display:flex; justify-content:space-between; align-items:center;
+    cursor:pointer; padding:6px 0; min-height:44px;
+  }
+  .sectionHead h2{ font-size:16px; margin:0; }
+  .sectionBody.collapsed{ display:none; }
+  .moodRow{ display:flex; align-items:center; gap:10px; }
+  .moodVal{ font-size:28px; font-weight:bold; color:var(--accent); min-width:2.4em; text-align:center; }
+  input[type="range"]{ width:100%; height:44px; }
+  footer.bottomBar{
+    position:fixed; left:0; right:0; bottom:0; z-index:20;
+    background:var(--card); border-top:1px solid var(--border);
+    padding:8px 10px calc(8px + env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; gap:4px;
+  }
+  .statusLine{ display:flex; justify-content:space-between; font-size:12px; color:var(--sub); }
+  .btnRow{ display:flex; flex-wrap:wrap; }
+  .hidden{ display:none !important; }
+  .toast{
+    position:fixed; left:50%; top:16px; transform:translateX(-50%);
+    background:var(--text); color:var(--bg); padding:10px 16px; border-radius:8px;
+    z-index:100; font-size:14px; max-width:90vw; text-align:center;
+  }
+  .overlay{
+    position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:50;
+    display:flex; align-items:flex-end; justify-content:center;
+  }
+  .dialog{
+    background:var(--card); border-radius:14px 14px 0 0; padding:18px 16px calc(18px + env(safe-area-inset-bottom));
+    width:100%; max-width:640px; max-height:85vh; overflow-y:auto;
+  }
+  .dialog h3{ margin-top:0; }
+  .diaryItem{
+    border:1px solid var(--border); border-radius:10px; padding:8px 10px; margin-bottom:8px;
+  }
+  .diaryItem .diaryDate{ font-weight:bold; cursor:pointer; }
+  pre.mdPreview{
+    white-space:pre-wrap; word-break:break-word; background:var(--input-bg);
+    border:1px solid var(--border); border-radius:8px; padding:10px; font-size:14px;
+  }
+  .settingsField{ margin-bottom:12px; }
+  .themeChoices{ display:flex; gap:6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 id="appTitle">Obsidian日記メーカー <span class="ver" id="verLabel">v1.0.0</span></h1>
+  <div class="dateRow" id="dateRow">-------</div>
+  <div id="dateChangeNotice" class="notice hidden">日付が変わりました。新しい日記を作成できます。</div>
+  <div class="btnRow">
+    <button class="primary" id="copyTopBtn" aria-label="Markdownをコピー">Markdownをコピー</button>
+    <button id="saveDiaryBtn" aria-label="今日の日記を保存">日記を保存</button>
+    <button id="newDiaryBtn" aria-label="今日の日記を新規作成">新規作成</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button id="tabToday" class="active" role="tab" aria-selected="true">今日の日記</button>
+  <button id="tabHistory" role="tab" aria-selected="false">過去の日記</button>
+  <button id="tabSettings" role="tab" aria-selected="false">設定</button>
+</nav>
+
+<main>
+  <!-- 今日の日記 -->
+  <section id="viewToday">
+    <div class="card" data-key="did">
+      <div class="sectionHead" data-target="body_did"><h2 id="displayHeadDid">今日やったこと</h2><span>▾</span></div>
+      <div class="sectionBody" id="body_did"><label for="in_did">内容</label>
+        <textarea id="in_did" aria-label="今日やったこと"></textarea>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sectionHead" data-target="body_learn"><h2 id="displayHeadLearn">気づき・学び</h2><span>▾</span></div>
+      <div class="sectionBody" id="body_learn"><label for="in_learn">内容</label>
+        <textarea id="in_learn" aria-label="気づき・学び"></textarea>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sectionHead" data-target="body_idea"><h2 id="displayHeadIdea">アイデア</h2><span>▾</span></div>
+      <div class="sectionBody" id="body_idea"><label for="in_idea">内容</label>
+        <textarea id="in_idea" aria-label="アイデア"></textarea>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sectionHead" data-target="body_trouble"><h2 id="displayHeadTrouble">困ったこと</h2><span>▾</span></div>
+      <div class="sectionBody" id="body_trouble"><label for="in_trouble">内容</label>
+        <textarea id="in_trouble" aria-label="困ったこと"></textarea>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sectionHead" data-target="body_tomorrow"><h2 id="displayHeadTomorrow">明日やること</h2><span>▾</span></div>
+      <div class="sectionBody" id="body_tomorrow"><label for="in_tomorrow">内容</label>
+        <textarea id="in_tomorrow" aria-label="明日やること"></textarea>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sectionHead" data-target="body_mood"><h2 id="displayHeadMood">気分</h2><span>▾</span></div>
+      <div class="sectionBody" id="body_mood">
+        <div class="moodRow">
+          <input type="range" min="1" max="10" step="1" id="in_mood" aria-label="気分（1から10）">
+          <div class="moodVal" id="moodValLabel">7</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sectionHead" data-target="body_hitokoto"><h2 id="displayHeadHitokoto">一言</h2><span>▾</span></div>
+      <div class="sectionBody" id="body_hitokoto"><label for="in_hitokoto">内容</label>
+        <textarea id="in_hitokoto" aria-label="一言" style="min-height:60px;"></textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <button id="previewBtn">Markdownプレビュー</button>
+      <button id="saveMdBtn">.mdファイルで保存</button>
+      <button id="resetBtn" class="danger">入力内容をリセット</button>
+    </div>
+  </section>
+
+  <!-- 過去の日記 -->
+  <section id="viewHistory" class="hidden">
+    <div class="card">
+      <h2>過去の日記</h2>
+      <div id="historyList"></div>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section id="viewSettings" class="hidden">
+    <div class="card">
+      <h2>表示テーマ</h2>
+      <div class="themeChoices">
+        <button data-theme-choice="auto">端末に合わせる</button>
+        <button data-theme-choice="light">ライト</button>
+        <button data-theme-choice="dark">ダーク</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>日付の表示形式</h2>
+      <select id="dateFormatSelect" aria-label="日付の表示形式">
+        <option value="YYYY-MM-DD">YYYY-MM-DD（例：2026-07-24）</option>
+        <option value="YYYY年M月D日">YYYY年M月D日（例：2026年7月24日）</option>
+        <option value="YYYY-MM-DD（曜日）">YYYY-MM-DD（曜日）（例：2026-07-24（金））</option>
+      </select>
+    </div>
+    <div class="card">
+      <h2>見出し名の編集</h2>
+      <div class="settingsField"><label>今日やったこと見出し<input type="text" id="head_did"></label></div>
+      <div class="settingsField"><label>気づき・学び見出し<input type="text" id="head_learn"></label></div>
+      <div class="settingsField"><label>アイデア見出し<input type="text" id="head_idea"></label></div>
+      <div class="settingsField"><label>困ったこと見出し<input type="text" id="head_trouble"></label></div>
+      <div class="settingsField"><label>明日やること見出し<input type="text" id="head_tomorrow"></label></div>
+      <div class="settingsField"><label>気分見出し<input type="text" id="head_mood"></label></div>
+      <div class="settingsField"><label>一言見出し<input type="text" id="head_hitokoto"></label></div>
+    </div>
+    <div class="card">
+      <h2>初期文章の編集</h2>
+      <div class="settingsField"><label>今日やったこと初期文<textarea id="def_did"></textarea></label></div>
+      <div class="settingsField"><label>気づき・学び初期文<textarea id="def_learn"></textarea></label></div>
+      <div class="settingsField"><label>アイデア初期文<textarea id="def_idea"></textarea></label></div>
+      <div class="settingsField"><label>困ったこと初期文<textarea id="def_trouble"></textarea></label></div>
+      <div class="settingsField"><label>明日やること初期文<textarea id="def_tomorrow"></textarea></label></div>
+      <div class="settingsField"><label>一言初期文<textarea id="def_hitokoto" style="min-height:60px;"></textarea></label></div>
+      <div class="settingsField"><label>気分の初期値（1〜10）<input type="text" id="def_mood" inputmode="numeric"></label></div>
+    </div>
+    <div class="card">
+      <h2>バックアップ・復元</h2>
+      <button id="backupBtn">バックアップを書き出す</button>
+      <button id="restoreBtn">バックアップから復元</button>
+      <input type="file" id="restoreFile" accept="application/json" class="hidden">
+    </div>
+    <div class="card">
+      <h2>初期化</h2>
+      <button id="resetSettingsBtn">設定を初期状態に戻す</button>
+      <button id="wipeAllBtn" class="danger">データを全消去</button>
+    </div>
+  </section>
+</main>
+
+<footer class="bottomBar">
+  <div class="btnRow" style="justify-content:space-between;">
+    <button class="primary" id="copyBottomBtn" style="flex:1;" aria-label="Markdownをコピー">Markdownをコピー</button>
+  </div>
+  <div class="statusLine">
+    <span id="charCount">文字数：0文字</span>
+    <span id="saveStatus">-</span>
+  </div>
+</footer>
+
+<div id="modalRoot"></div>
+
+<script>
+/* =========================================================
+   Obsidian日記メーカー
+   Vanilla JS 単一ファイル構成 / IndexedDB採用 / オフライン動作
+   ========================================================= */
+
+// ---------- アプリ基本設定 ----------
+const APP_CONFIG = {
+  name: "Obsidian日記メーカー",
+  version: "1.0.5",
+  schemaVersion: 1
+};
+document.getElementById('verLabel').textContent = 'v' + APP_CONFIG.version;
+
+// ---------- IndexedDB 基盤 ----------
+const DB_NAME = 'obsidian_diary_db';
+const DB_VERSION = 1;
+let dbInstance = null;
+
+function openDB(){
+  return new Promise((resolve, reject)=>{
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e)=>{
+      const db = e.target.result;
+      if(!db.objectStoreNames.contains('diaries')){
+        db.createObjectStore('diaries', {keyPath:'date'});
+      }
+      if(!db.objectStoreNames.contains('kv')){
+        db.createObjectStore('kv', {keyPath:'key'});
+      }
+    };
+    req.onsuccess = (e)=>{ resolve(e.target.result); };
+    req.onerror = (e)=>{ reject(e.target.error); };
+  });
+}
+
+function idbGetAll(storeName){
+  return new Promise((resolve, reject)=>{
+    try{
+      const tx = dbInstance.transaction(storeName, 'readonly');
+      const store = tx.objectStore(storeName);
+      const req = store.getAll();
+      req.onsuccess = ()=> resolve(req.result || []);
+      req.onerror = ()=> reject(req.error);
+    }catch(err){ reject(err); }
+  });
+}
+
+function idbPut(storeName, value){
+  return new Promise((resolve, reject)=>{
+    try{
+      const tx = dbInstance.transaction(storeName, 'readwrite');
+      tx.objectStore(storeName).put(value);
+      tx.oncomplete = ()=> resolve(true);
+      tx.onerror = ()=> reject(tx.error);
+    }catch(err){ reject(err); }
+  });
+}
+
+function idbDelete(storeName, key){
+  return new Promise((resolve, reject)=>{
+    try{
+      const tx = dbInstance.transaction(storeName, 'readwrite');
+      tx.objectStore(storeName).delete(key);
+      tx.oncomplete = ()=> resolve(true);
+      tx.onerror = ()=> reject(tx.error);
+    }catch(err){ reject(err); }
+  });
+}
+
+function idbClearAll(){
+  return new Promise((resolve, reject)=>{
+    try{
+      const tx = dbInstance.transaction(['diaries','kv'], 'readwrite');
+      tx.objectStore('diaries').clear();
+      tx.objectStore('kv').clear();
+      tx.oncomplete = ()=> resolve(true);
+      tx.onerror = ()=> reject(tx.error);
+    }catch(err){ reject(err); }
+  });
+}
+
+// 復元専用: 1トランザクション内でclear→putを行う。
+// 途中で失敗した場合はIndexedDBの仕組みによりトランザクション全体が
+// 自動的にロールバックされ、元のデータはそのまま残る。
+function idbRestoreAll(diaries, kvRows){
+  return new Promise((resolve, reject)=>{
+    try{
+      const tx = dbInstance.transaction(['diaries','kv'], 'readwrite');
+      const diaryStore = tx.objectStore('diaries');
+      const kvStore = tx.objectStore('kv');
+      diaryStore.clear();
+      kvStore.clear();
+      diaries.forEach(entry=>{
+        if(entry && entry.date) diaryStore.put(entry);
+      });
+      kvRows.forEach(row=>{
+        kvStore.put(row);
+      });
+      tx.oncomplete = ()=> resolve(true);
+      tx.onerror = ()=> reject(tx.error);
+      tx.onabort = ()=> reject(tx.error);
+    }catch(err){ reject(err); }
+  });
+}
+
+// ---------- インメモリストア ----------
+// 起動時に全データを一括ロードし、以後の読み取りは同期でこのオブジェクトから行う
+const Memory = {
+  diaries: new Map(),   // date -> entry object
+  settings: null,       // 設定オブジェクト
+  draft: null,          // 現在編集中のドラフト
+  loaded: false
+};
+
+function defaultSettings(){
+  return {
+    theme: 'auto',
+    headings: {
+      did:'今日やったこと', learn:'気づき・学び', idea:'アイデア',
+      trouble:'困ったこと', tomorrow:'明日やること', mood:'気分（1〜10）', hitokoto:'一言'
+    },
+    defaults: {
+      did:'・\n・', learn:'・\n・', idea:'・アプリ\n・副業\n・AI活用',
+      trouble:'・', tomorrow:'□\n□', hitokoto:'今日は〇〇が印象に残った。', mood:7
+    },
+    dateFormat: 'YYYY-MM-DD'
+  };
+}
+
+// 入れ子構造を含む設定を安全に結合し、不正な値は初期値へ補正する
+function mergeSettings(saved){
+  const base = defaultSettings();
+  const source = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+
+  const theme = ['auto','light','dark'].includes(source.theme) ? source.theme : base.theme;
+  const dateFormat = ['YYYY-MM-DD','YYYY年M月D日','YYYY-MM-DD（曜日）'].includes(source.dateFormat)
+    ? source.dateFormat : base.dateFormat;
+
+  const srcHeadings = (source.headings && typeof source.headings === 'object' && !Array.isArray(source.headings)) ? source.headings : {};
+  const headings = {};
+  Object.keys(base.headings).forEach(key=>{
+    headings[key] = (typeof srcHeadings[key] === 'string') ? srcHeadings[key] : base.headings[key];
+  });
+
+  const srcDefaults = (source.defaults && typeof source.defaults === 'object' && !Array.isArray(source.defaults)) ? source.defaults : {};
+  const defaults = {};
+  ['did','learn','idea','trouble','tomorrow','hitokoto'].forEach(key=>{
+    defaults[key] = (typeof srcDefaults[key] === 'string') ? srcDefaults[key] : base.defaults[key];
+  });
+  const moodNum = Number(srcDefaults.mood);
+  defaults.mood = (Number.isInteger(moodNum) && moodNum >= 1 && moodNum <= 10) ? moodNum : 7;
+
+  return { theme, dateFormat, headings, defaults };
+}
+
+// IndexedDBが完全に利用できない場合のフラグ
+let dbAvailable = true;
+
+// HTMLエスケープ（innerHTMLへユーザー由来文字列を入れる際に使用）
+function escapeHtml(value){
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+// 画面・Markdown表示用の日付フォーマット（保存キー・ファイル名には使用しない）
+function formatDiaryDate(dateStr){
+  const format = (Memory.settings && Memory.settings.dateFormat) || 'YYYY-MM-DD';
+  const parts = String(dateStr).split('-').map(Number);
+  const year = parts[0], month = parts[1], day = parts[2];
+  if(!year || !month || !day) return dateStr;
+  if(format === 'YYYY年M月D日'){
+    return `${year}年${month}月${day}日`;
+  }
+  if(format === 'YYYY-MM-DD（曜日）'){
+    const date = new Date(`${dateStr}T00:00:00+09:00`);
+    const weekdays = ['日','月','火','水','木','金','土'];
+    return `${dateStr}（${weekdays[date.getDay()]}）`;
+  }
+  return dateStr;
+}
+
+// 見出し名を空欄のまま保存させないための補正
+function safeHeadingValue(value, fallback){
+  const trimmed = (value || '').replace(/^\s+|\s+$/g,'');
+  return trimmed.length > 0 ? value : fallback;
+}
+
+// 設定の見出し名を今日の入力画面へ反映する
+function applyHeadingsToScreen(){
+  const d = defaultSettings().headings;
+  const h = (Memory.settings && Memory.settings.headings) || d;
+  document.getElementById('displayHeadDid').textContent = safeHeadingValue(h.did, d.did);
+  document.getElementById('displayHeadLearn').textContent = safeHeadingValue(h.learn, d.learn);
+  document.getElementById('displayHeadIdea').textContent = safeHeadingValue(h.idea, d.idea);
+  document.getElementById('displayHeadTrouble').textContent = safeHeadingValue(h.trouble, d.trouble);
+  document.getElementById('displayHeadTomorrow').textContent = safeHeadingValue(h.tomorrow, d.tomorrow);
+  document.getElementById('displayHeadMood').textContent = safeHeadingValue(h.mood, d.mood);
+  document.getElementById('displayHeadHitokoto').textContent = safeHeadingValue(h.hitokoto, d.hitokoto);
+}
+
+function todayJST(){
+  // Asia/Tokyo基準の日付文字列 (YYYY-MM-DD) を取得
+  const fmt = new Intl.DateTimeFormat('ja-JP', {timeZone:'Asia/Tokyo', year:'numeric', month:'2-digit', day:'2-digit'});
+  const parts = fmt.formatToParts(new Date());
+  const y = parts.find(p=>p.type==='year').value;
+  const m = parts.find(p=>p.type==='month').value;
+  const d = parts.find(p=>p.type==='day').value;
+  return `${y}-${m}-${d}`;
+}
+
+// 設定を明示的に指定して下書きを作成する（復元時など、Memory.settings以外の
+// 設定値を使って下書きを組み立てたい場合に使用する）
+function newDraftWithSettings(dateStr, settings){
+  const s = settings || defaultSettings();
+  return {
+    date: dateStr,
+    did: s.defaults.did, learn: s.defaults.learn, idea: s.defaults.idea,
+    trouble: s.defaults.trouble, tomorrow: s.defaults.tomorrow,
+    hitokoto: s.defaults.hitokoto, mood: Number(s.defaults.mood)
+  };
+}
+
+function newDraft(dateStr){
+  return newDraftWithSettings(dateStr, Memory.settings || defaultSettings());
+}
+
+// ---------- デバウンス永続化 ----------
+function debounce(fn, wait){
+  let t = null;
+  return function(...args){
+    clearTimeout(t);
+    t = setTimeout(()=>fn.apply(this,args), wait);
+  };
+}
+
+let draftDirty = false;
+const persistDraftDebounced = debounce(async ()=>{
+  await persistDraftNow();
+}, 600);
+
+async function persistDraftNow(){
+  if(!Memory.draft) return;
+  if(!dbAvailable){
+    setSaveStatus('端末に保存できません。文章をコピーして保管してください。', true);
+    return;
+  }
+  try{
+    await idbPut('kv', {key:'draft', value:Memory.draft});
+    draftDirty = false;
+    setSaveStatus('自動保存済み', false);
+  }catch(err){
+    dbAvailable = false;
+    setSaveStatus('端末に保存できません。文章をコピーして保管してください。', true);
+  }
+}
+
+// 設定保存エラーを毎回表示しないためのフラグ
+let settingsSaveErrorShown = false;
+const persistSettingsDebounced = debounce(async ()=>{
+  if(!dbAvailable){
+    if(!settingsSaveErrorShown){
+      settingsSaveErrorShown = true;
+      showToast('端末に設定を保存できません');
+    }
+    return;
+  }
+  try{
+    await idbPut('kv', {key:'settings', value:Memory.settings});
+  }catch(err){
+    dbAvailable = false;
+    setSaveStatus('端末に保存できません。文章をコピーして保管してください。', true);
+    if(!settingsSaveErrorShown){
+      settingsSaveErrorShown = true;
+      showToast('設定の保存に失敗しました');
+    }
+  }
+}, 400);
+
+// ---------- 自動保存(AutoSave) ----------
+const AutoSave = {
+  bind(el, getKey){
+    const handler = ()=>{
+      if(!Memory.draft) return;
+      Memory.draft[getKey] = el.value;
+      draftDirty = true;
+      setSaveStatus('保存中…', false);
+      persistDraftDebounced();
+      updateCharCount();
+    };
+    el.addEventListener('input', handler);
+    el.addEventListener('change', handler);
+  }
+};
+
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState === 'hidden' && draftDirty){
+    persistDraftNow();
+  }
+  if(document.visibilityState === 'visible' && Memory.loaded){
+    checkDateChangeNotice();
+  }
+});
+
+setInterval(()=>{
+  if(Memory.loaded){
+    checkDateChangeNotice();
+  }
+}, 60000);
+
+// ---------- Markdown生成 ----------
+function trimField(v){
+  return (v || '').replace(/^\s+|\s+$/g,'');
+}
+
+function buildMarkdown(entry){
+  const s = Memory.settings || defaultSettings();
+  const d = defaultSettings().headings;
+  const h = s.headings;
+  const lines = [];
+  lines.push(`# ${formatDiaryDate(entry.date)}`);
+  lines.push('');
+  lines.push(`## ${safeHeadingValue(h.did, d.did)}`);
+  lines.push(trimField(entry.did));
+  lines.push('');
+  lines.push(`## ${safeHeadingValue(h.learn, d.learn)}`);
+  lines.push(trimField(entry.learn));
+  lines.push('');
+  lines.push(`## ${safeHeadingValue(h.idea, d.idea)}`);
+  lines.push(trimField(entry.idea));
+  lines.push('');
+  lines.push(`## ${safeHeadingValue(h.trouble, d.trouble)}`);
+  lines.push(trimField(entry.trouble));
+  lines.push('');
+  lines.push(`## ${safeHeadingValue(h.tomorrow, d.tomorrow)}`);
+  lines.push(trimField(entry.tomorrow));
+  lines.push('');
+  lines.push(`## ${safeHeadingValue(h.mood, d.mood)}`);
+  lines.push(String(entry.mood));
+  lines.push('');
+  lines.push(`## ${safeHeadingValue(h.hitokoto, d.hitokoto)}`);
+  lines.push(trimField(entry.hitokoto));
+  return lines.join('\n');
+}
+
+function updateCharCount(){
+  const md = buildMarkdown(Memory.draft);
+  document.getElementById('charCount').textContent = `文字数：${md.length}文字`;
+}
+
+function setSaveStatus(msg, isError){
+  const el = document.getElementById('saveStatus');
+  el.textContent = msg;
+  el.style.color = isError ? 'var(--danger)' : 'var(--sub)';
+}
+
+// ---------- トースト ----------
+let toastTimer = null;
+function showToast(msg){
+  let t = document.querySelector('.toast');
+  if(t) t.remove();
+  t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>{ t.remove(); }, 2600);
+}
+
+// ---------- コピー処理（フォールバック対応） ----------
+async function copyText(text){
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+    throw new Error('no-clipboard-api');
+  }catch(err){
+    try{
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      document.body.appendChild(ta);
+      ta.focus(); ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      if(ok) return true;
+      throw new Error('execCommand-failed');
+    }catch(err2){
+      return false;
+    }
+  }
+}
+
+async function doCopy(){
+  const md = buildMarkdown(Memory.draft);
+  const ok = await copyText(md);
+  if(ok) showToast('コピーしました');
+  else showToast('コピーできませんでした。文章を長押ししてコピーしてください。');
+}
+
+// ---------- .mdファイル保存 ----------
+function saveMdFile(entry){
+  try{
+    const md = buildMarkdown(entry);
+    const blob = new Blob([md], {type:'text/markdown;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${entry.date}.md`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 3000);
+    showToast('ファイルを保存しました');
+  }catch(err){
+    showToast('ファイル保存に失敗しました');
+  }
+}
+
+// ---------- モーダル（確認ダイアログ） ----------
+// Androidの戻るボタンでモーダルが閉じられた場合に、待機中のPromiseを解決するためのハンドラ
+let pendingModalDismiss = null;
+
+function openModal(html, onMount){
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = `<div class="overlay" id="ovl"><div class="dialog" role="dialog" aria-modal="true">${html}</div></div>`;
+  const firstBtn = root.querySelector('button');
+  if(firstBtn) firstBtn.focus();
+  if(onMount) onMount(root);
+  history.pushState({modal:true}, '');
+}
+function closeModal(){
+  document.getElementById('modalRoot').innerHTML = '';
+  pendingModalDismiss = null;
+  if(history.state && history.state.modal){ history.back(); }
+}
+
+window.addEventListener('popstate', (e)=>{
+  const root = document.getElementById('modalRoot');
+  if(root.innerHTML !== ''){
+    root.innerHTML = '';
+    if(pendingModalDismiss){
+      const fn = pendingModalDismiss;
+      pendingModalDismiss = null;
+      fn();
+    }
+    return;
+  }
+  // タブのブラウザバック対応
+  const hash = location.hash.replace('#','') || 'today';
+  switchTab(hash, false);
+});
+
+function confirmDialog(message, okLabel){
+  return new Promise((resolve)=>{
+    let settled = false;
+    const finish = (value)=>{
+      if(settled) return;
+      settled = true;
+      resolve(value);
+    };
+    pendingModalDismiss = ()=> finish(false);
+    openModal(`
+      <h3>確認</h3>
+      <p>${message}</p>
+      <div class="btnRow">
+        <button class="primary" id="mdOk">${okLabel || 'OK'}</button>
+        <button id="mdCancel">キャンセル</button>
+      </div>
+    `, (root)=>{
+      root.querySelector('#mdOk').addEventListener('click', ()=>{ closeModal(); finish(true); });
+      root.querySelector('#mdCancel').addEventListener('click', ()=>{ closeModal(); finish(false); });
+    });
+  });
+}
+
+function threeChoiceDialog(message, choices){
+  // choices: [{label, value}]
+  return new Promise((resolve)=>{
+    let settled = false;
+    const finish = (value)=>{
+      if(settled) return;
+      settled = true;
+      resolve(value);
+    };
+    pendingModalDismiss = ()=> finish('cancel');
+    const btnsHtml = choices.map((c,i)=>`<button class="${i===0?'primary':''}" data-v="${i}">${c.label}</button>`).join('');
+    openModal(`
+      <h3>確認</h3>
+      <p>${message}</p>
+      <div class="btnRow" style="flex-direction:column;">${btnsHtml}</div>
+    `, (root)=>{
+      root.querySelectorAll('button[data-v]').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          const idx = Number(btn.dataset.v);
+          closeModal();
+          finish(choices[idx].value);
+        });
+      });
+    });
+  });
+}
+
+// ---------- タブ切り替え ----------
+function switchTab(name, pushHistory=true){
+  document.getElementById('viewToday').classList.toggle('hidden', name!=='today');
+  document.getElementById('viewHistory').classList.toggle('hidden', name!=='history');
+  document.getElementById('viewSettings').classList.toggle('hidden', name!=='settings');
+  document.getElementById('tabToday').classList.toggle('active', name==='today');
+  document.getElementById('tabHistory').classList.toggle('active', name==='history');
+  document.getElementById('tabSettings').classList.toggle('active', name==='settings');
+  document.getElementById('tabToday').setAttribute('aria-selected', name==='today');
+  document.getElementById('tabHistory').setAttribute('aria-selected', name==='history');
+  document.getElementById('tabSettings').setAttribute('aria-selected', name==='settings');
+  if(pushHistory) location.hash = name;
+  if(name==='history') renderHistoryList();
+  if(name==='settings') renderSettingsForm();
+}
+document.getElementById('tabToday').addEventListener('click', ()=>switchTab('today'));
+document.getElementById('tabHistory').addEventListener('click', ()=>switchTab('history'));
+document.getElementById('tabSettings').addEventListener('click', ()=>switchTab('settings'));
+
+// ---------- 折りたたみ ----------
+document.querySelectorAll('.sectionHead').forEach(h=>{
+  h.addEventListener('click', ()=>{
+    const target = document.getElementById(h.dataset.target);
+    target.classList.toggle('collapsed');
+    const arrow = h.querySelector('span');
+    arrow.textContent = target.classList.contains('collapsed') ? '▸' : '▾';
+  });
+});
+
+// ---------- 画面への反映 ----------
+function renderDraftToForm(){
+  document.getElementById('in_did').value = Memory.draft.did || '';
+  document.getElementById('in_learn').value = Memory.draft.learn || '';
+  document.getElementById('in_idea').value = Memory.draft.idea || '';
+  document.getElementById('in_trouble').value = Memory.draft.trouble || '';
+  document.getElementById('in_tomorrow').value = Memory.draft.tomorrow || '';
+  document.getElementById('in_hitokoto').value = Memory.draft.hitokoto || '';
+  document.getElementById('in_mood').value = Memory.draft.mood || 7;
+  document.getElementById('moodValLabel').textContent = Memory.draft.mood || 7;
+  document.getElementById('dateRow').textContent = '# ' + formatDiaryDate(Memory.draft.date);
+  updateCharCount();
+}
+
+function checkDateChangeNotice(){
+  const notice = document.getElementById('dateChangeNotice');
+  if(Memory.draft && Memory.draft.date !== todayJST()){
+    notice.classList.remove('hidden');
+  }else{
+    notice.classList.add('hidden');
+  }
+}
+
+// ---------- 今日の日記を保存 ----------
+// 戻り値: true=保存成功 / false=キャンセルまたは失敗
+async function saveTodayDiary(){
+  const entry = {...Memory.draft};
+  const existing = Memory.diaries.get(entry.date);
+  if(existing){
+    const ok = await confirmDialog('同じ日付の日記があります。上書きしますか？', '上書きする');
+    if(!ok) return false;
+  }
+  if(!dbAvailable){
+    showToast('端末に保存できません。文章をコピーして保管してください。');
+    return false;
+  }
+  try{
+    await idbPut('diaries', entry);
+    Memory.diaries.set(entry.date, entry);
+    showToast('日記を保存しました');
+    return true;
+  }catch(err){
+    dbAvailable = false;
+    showToast('日記の保存に失敗しました');
+    return false;
+  }
+}
+
+// ---------- 新規作成 ----------
+function draftHasUnsavedEdits(){
+  if(!Memory.draft) return false;
+  const savedEntry = Memory.diaries.get(Memory.draft.date);
+  const comparisonEntry = savedEntry || newDraft(Memory.draft.date);
+  const fields = ['did','learn','idea','trouble','tomorrow','hitokoto'];
+  const changed = fields.some(k=> trimField(Memory.draft[k]) !== trimField(comparisonEntry[k]));
+  const moodChanged = Number(Memory.draft.mood) !== Number(comparisonEntry.mood);
+  return changed || moodChanged;
+}
+
+// ---------- 過去の日記を開く（未保存の下書き保護） ----------
+async function openPastDiary(date){
+  if(!Memory.diaries.get(date)) return;
+
+  let choice = 'open';
+  if(draftHasUnsavedEdits()){
+    choice = await threeChoiceDialog('現在編集中の内容を保存してから、過去の日記を開きますか？', [
+      {label:'保存して開く', value:'saveAndOpen'},
+      {label:'保存せずに開く', value:'open'},
+      {label:'キャンセル', value:'cancel'}
+    ]);
+  }
+  if(choice === 'cancel') return;
+
+  if(choice === 'saveAndOpen'){
+    const saved = await saveTodayDiary();
+    if(!saved) return;
+  }
+
+  // saveTodayDiary()でMemory.diariesが更新されている可能性があるため、
+  // 保存処理の完了後に改めて最新の内容を取得する（保存前に取得した内容は使わない）
+  const latestEntry = Memory.diaries.get(date);
+  if(!latestEntry) return;
+
+  // IndexedDBへの保存が成功するまでMemory.draftや画面は書き換えない
+  const nextDraft = {...latestEntry};
+  if(!dbAvailable){
+    showToast('過去の日記を開けませんでした。現在の入力内容は保持されています。');
+    return;
+  }
+  try{
+    await idbPut('kv', {key:'draft', value: nextDraft});
+  }catch(err){
+    dbAvailable = false;
+    showToast('過去の日記を開けませんでした。現在の入力内容は保持されています。');
+    return;
+  }
+
+  draftDirty = false;
+  Memory.draft = nextDraft;
+  renderDraftToForm();
+  checkDateChangeNotice();
+  switchTab('today');
+}
+
+async function handleNewDiary(){
+  const hasContent = draftHasUnsavedEdits();
+  let choice = 'new';
+  if(hasContent){
+    choice = await threeChoiceDialog('現在の入力内容を保存してから新しい日記を作成しますか？', [
+      {label:'保存して新規作成', value:'saveAndNew'},
+      {label:'保存せず新規作成', value:'new'},
+      {label:'キャンセル', value:'cancel'}
+    ]);
+  }
+  if(choice === 'cancel') return;
+  if(choice === 'saveAndNew'){
+    const saved = await saveTodayDiary();
+    if(!saved) return;
+  }
+  const t = todayJST();
+  Memory.draft = newDraft(t);
+  await persistDraftNow();
+  renderDraftToForm();
+  checkDateChangeNotice();
+}
+
+// ---------- リセット ----------
+async function handleReset(){
+  const ok = await confirmDialog('現在の入力内容を空にします。元に戻せません。よろしいですか？', 'リセットする');
+  if(!ok) return;
+  Memory.draft = newDraft(Memory.draft.date);
+  await persistDraftNow();
+  renderDraftToForm();
+}
+
+// ---------- 過去の日記一覧 ----------
+function renderHistoryList(){
+  const list = document.getElementById('historyList');
+  const entries = Array.from(Memory.diaries.values()).sort((a,b)=> b.date.localeCompare(a.date));
+  if(entries.length === 0){
+    list.innerHTML = '<p>まだ保存された日記はありません。</p>';
+    return;
+  }
+  list.innerHTML = '';
+  entries.forEach(entry=>{
+    const div = document.createElement('div');
+    div.className = 'diaryItem';
+    const safeDate = escapeHtml(entry.date);
+    div.innerHTML = `
+      <div class="diaryDate" data-date="${safeDate}">${escapeHtml(formatDiaryDate(entry.date))}</div>
+      <div class="btnRow">
+        <button data-act="edit" data-date="${safeDate}">開く・編集</button>
+        <button data-act="copy" data-date="${safeDate}">コピー</button>
+        <button data-act="savefile" data-date="${safeDate}">.md保存</button>
+        <button data-act="delete" data-date="${safeDate}" class="danger">削除</button>
+      </div>
+    `;
+    list.appendChild(div);
+  });
+  list.querySelectorAll('button[data-act]').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      const date = btn.dataset.date;
+      const entry = Memory.diaries.get(date);
+      const act = btn.dataset.act;
+      if(act === 'edit'){
+        await openPastDiary(date);
+      }else if(act === 'copy'){
+        const ok = await copyText(buildMarkdown(entry));
+        showToast(ok ? 'コピーしました' : 'コピーできませんでした。文章を長押ししてコピーしてください。');
+      }else if(act === 'savefile'){
+        saveMdFile(entry);
+      }else if(act === 'delete'){
+        const ok = await confirmDialog(`${date} の日記を削除します。元に戻せません。よろしいですか？`, '削除する');
+        if(!ok) return;
+        try{
+          await idbDelete('diaries', date);
+          Memory.diaries.delete(date);
+          renderHistoryList();
+          showToast('削除しました');
+        }catch(err){
+          showToast('削除に失敗しました');
+        }
+      }
+    });
+  });
+}
+
+// ---------- 設定画面 ----------
+function renderSettingsForm(){
+  const s = Memory.settings;
+  document.getElementById('head_did').value = s.headings.did;
+  document.getElementById('head_learn').value = s.headings.learn;
+  document.getElementById('head_idea').value = s.headings.idea;
+  document.getElementById('head_trouble').value = s.headings.trouble;
+  document.getElementById('head_tomorrow').value = s.headings.tomorrow;
+  document.getElementById('head_mood').value = s.headings.mood;
+  document.getElementById('head_hitokoto').value = s.headings.hitokoto;
+  document.getElementById('def_did').value = s.defaults.did;
+  document.getElementById('def_learn').value = s.defaults.learn;
+  document.getElementById('def_idea').value = s.defaults.idea;
+  document.getElementById('def_trouble').value = s.defaults.trouble;
+  document.getElementById('def_tomorrow').value = s.defaults.tomorrow;
+  document.getElementById('def_hitokoto').value = s.defaults.hitokoto;
+  document.getElementById('def_mood').value = s.defaults.mood;
+  document.getElementById('dateFormatSelect').value = s.dateFormat || 'YYYY-MM-DD';
+  applyThemeButtons();
+}
+
+function bindSettingsInputs(){
+  const map = [
+    ['head_did','headings','did'], ['head_learn','headings','learn'], ['head_idea','headings','idea'],
+    ['head_trouble','headings','trouble'], ['head_tomorrow','headings','tomorrow'],
+    ['head_mood','headings','mood'], ['head_hitokoto','headings','hitokoto'],
+    ['def_did','defaults','did'], ['def_learn','defaults','learn'], ['def_idea','defaults','idea'],
+    ['def_trouble','defaults','trouble'], ['def_tomorrow','defaults','tomorrow'],
+    ['def_hitokoto','defaults','hitokoto']
+  ];
+  map.forEach(([id, group, key])=>{
+    document.getElementById(id).addEventListener('input', (e)=>{
+      Memory.settings[group][key] = e.target.value;
+      persistSettingsDebounced();
+      updateCharCount();
+      if(group === 'headings') applyHeadingsToScreen();
+    });
+  });
+  document.getElementById('def_mood').addEventListener('input', (e)=>{
+    let v = parseInt(e.target.value, 10);
+    if(isNaN(v)) v = 7;
+    if(v < 1) v = 1; if(v > 10) v = 10;
+    Memory.settings.defaults.mood = v;
+    persistSettingsDebounced();
+  });
+  document.getElementById('dateFormatSelect').addEventListener('change', (e)=>{
+    Memory.settings.dateFormat = e.target.value;
+    persistSettingsDebounced();
+    renderDraftToForm();
+    if(document.getElementById('viewHistory') && !document.getElementById('viewHistory').classList.contains('hidden')){
+      renderHistoryList();
+    }
+  });
+}
+
+function applyThemeButtons(){
+  document.querySelectorAll('[data-theme-choice]').forEach(btn=>{
+    btn.classList.toggle('primary', btn.dataset.themeChoice === Memory.settings.theme);
+  });
+}
+
+function applyTheme(){
+  const t = Memory.settings.theme;
+  if(t === 'light'){ document.documentElement.setAttribute('data-theme','light'); }
+  else if(t === 'dark'){ document.documentElement.setAttribute('data-theme','dark'); }
+  else{
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.setAttribute('data-theme', prefersDark ? 'dark':'light');
+  }
+}
+
+document.querySelectorAll('[data-theme-choice]').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    Memory.settings.theme = btn.dataset.themeChoice;
+    applyTheme();
+    applyThemeButtons();
+    persistSettingsDebounced();
+  });
+});
+
+{
+  const darkModeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  const handleThemeChange = () => {
+    if(Memory.settings && Memory.settings.theme === 'auto') applyTheme();
+  };
+  if(typeof darkModeQuery.addEventListener === 'function'){
+    darkModeQuery.addEventListener('change', handleThemeChange);
+  } else if(typeof darkModeQuery.addListener === 'function'){
+    darkModeQuery.addListener(handleThemeChange);
+  }
+}
+
+document.getElementById('resetSettingsBtn').addEventListener('click', async ()=>{
+  const ok = await confirmDialog('設定を初期状態に戻します。よろしいですか？', '初期化する');
+  if(!ok) return;
+  // テーマは維持せず完全初期化。IndexedDBへの保存が成功してから画面へ反映する
+  const nextSettings = defaultSettings();
+  if(!dbAvailable){
+    showToast('端末に設定を保存できません');
+    return;
+  }
+  try{
+    await idbPut('kv', {key:'settings', value:nextSettings});
+  }catch(err){
+    dbAvailable = false;
+    showToast('設定の初期化に失敗しました。現在の設定は保持されています。');
+    return;
+  }
+  Memory.settings = nextSettings;
+  renderSettingsForm();
+  applyTheme();
+  applyHeadingsToScreen();
+  renderDraftToForm();
+  showToast('設定を初期化しました');
+});
+
+document.getElementById('wipeAllBtn').addEventListener('click', async ()=>{
+  const ok1 = await confirmDialog('すべてのデータ（日記・設定）を消去します。よろしいですか？', '次へ');
+  if(!ok1) return;
+  const ok2 = await confirmDialog('本当に全消去してよろしいですか？この操作は元に戻せません。', '完全に消去する');
+  if(!ok2) return;
+
+  if(!dbAvailable){
+    showToast('端末に保存できません。文章をコピーして保管してください。');
+    return;
+  }
+
+  const nextSettings = defaultSettings();
+  const nextDraft = newDraftWithSettings(todayJST(), nextSettings);
+
+  try{
+    // 日記・設定・下書きの初期化を1トランザクション内で行う（idbRestoreAllを流用）
+    await idbRestoreAll([], [
+      {key:'settings', value: nextSettings},
+      {key:'draft', value: nextDraft}
+    ]);
+    // トランザクション成功後にのみメモリを変更する
+    Memory.diaries.clear();
+    Memory.settings = nextSettings;
+    Memory.draft = nextDraft;
+    draftDirty = false;
+    applyHeadingsToScreen();
+    renderDraftToForm();
+    renderSettingsForm();
+    renderHistoryList();
+    applyTheme();
+    setSaveStatus('自動保存済み', false);
+    showToast('すべてのデータを消去しました');
+  }catch(err){
+    showToast('データ消去に失敗しました。現在のデータは保持されています。');
+  }
+});
+
+// ---------- バックアップ・復元 ----------
+document.getElementById('backupBtn').addEventListener('click', ()=>{
+  try{
+    const payload = {
+      appName: APP_CONFIG.name,
+      appVersion: APP_CONFIG.version,
+      schemaVersion: APP_CONFIG.schemaVersion,
+      exportedAt: new Date().toISOString(),
+      device: (navigator.userAgent || '不明'),
+      diaryCount: Memory.diaries.size,
+      diaries: Array.from(Memory.diaries.values()),
+      settings: Memory.settings,
+      draft: Memory.draft,
+      log: [`バックアップ作成: ${new Date().toISOString()}`, `日記件数: ${Memory.diaries.size}`]
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `obsidian_diary_backup_${todayJST()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 3000);
+    showToast('バックアップを書き出しました');
+  }catch(err){
+    showToast('バックアップの書き出しに失敗しました');
+  }
+});
+
+document.getElementById('restoreBtn').addEventListener('click', ()=>{
+  document.getElementById('restoreFile').click();
+});
+
+// ---------- 復元データの検証 ----------
+// 実在する日付かどうかまで確認する（例："2026-02-30"は拒否）
+function isValidDateString(value){
+  if(typeof value !== 'string') return false;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(`${value}T00:00:00+09:00`);
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() + 1 === month &&
+    date.getDate() === day
+  );
+}
+
+function isValidMoodValue(mood){
+  const num = Number(mood);
+  return Number.isInteger(num) && num >= 1 && num <= 10;
+}
+
+const DIARY_TEXT_FIELDS = ['did','learn','idea','trouble','tomorrow','hitokoto'];
+
+function isValidDraft(draft){
+  if(!draft || typeof draft !== 'object' || Array.isArray(draft)) return false;
+  if(!isValidDateString(draft.date)) return false;
+  if(DIARY_TEXT_FIELDS.some(key => typeof draft[key] !== 'string')) return false;
+  if(!isValidMoodValue(draft.mood)) return false;
+  return true;
+}
+
+function isValidDiaryEntry(entry){
+  if(!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+  if(!isValidDateString(entry.date)) return false;
+  if(DIARY_TEXT_FIELDS.some(key => typeof entry[key] !== 'string')) return false;
+  if(!isValidMoodValue(entry.mood)) return false;
+  return true;
+}
+
+// 元のJSONオブジェクトをそのまま持ち込まず、必要なプロパティだけの新しいオブジェクトへ変換する
+function normalizeDiaryEntry(entry){
+  return {
+    date: entry.date,
+    did: entry.did,
+    learn: entry.learn,
+    idea: entry.idea,
+    trouble: entry.trouble,
+    tomorrow: entry.tomorrow,
+    hitokoto: entry.hitokoto,
+    mood: Number(entry.mood)
+  };
+}
+
+function normalizeDraft(draft){
+  return normalizeDiaryEntry(draft);
+}
+
+// 復元データの検証（v1.0.0〜v1.0.3のバックアップをすべて許容する）
+function validateBackupData(data){
+  if(!data || typeof data !== 'object' || Array.isArray(data)) return false;
+  if(!Array.isArray(data.diaries)) return false;
+
+  const seenDates = new Set();
+  for(const entry of data.diaries){
+    if(!isValidDiaryEntry(entry)) return false;
+    if(seenDates.has(entry.date)) return false;
+    seenDates.add(entry.date);
+  }
+
+  // settingsは古いバックアップで欠けていてもよいが、存在する場合はオブジェクトであること
+  if(data.settings !== undefined && data.settings !== null &&
+     (typeof data.settings !== 'object' || Array.isArray(data.settings))) return false;
+
+  // draftはv1.0.0/v1.0.1のバックアップには存在しないため、無くてもエラーにしない。
+  // 存在する場合のみ厳密に検証する。
+  if(data.draft !== undefined && data.draft !== null && !isValidDraft(data.draft)) return false;
+
+  return true;
+}
+
+document.getElementById('restoreFile').addEventListener('change', async (e)=>{
+  const file = e.target.files[0];
+  e.target.value = '';
+  if(!file) return;
+
+  let data;
+  try{
+    const text = await file.text();
+    data = JSON.parse(text);
+  }catch(err){
+    showToast('復元データが壊れています。現在のデータは変更されませんでした。');
+    return;
+  }
+
+  if(!validateBackupData(data)){
+    showToast('復元データが壊れています。現在のデータは変更されませんでした。');
+    return;
+  }
+
+  const ok = await confirmDialog('現在のデータを復元データで上書きします。よろしいですか？', '復元する');
+  if(!ok) return;
+
+  if(!dbAvailable){
+    showToast('端末に保存できません。文章をコピーして保管してください。');
+    return;
+  }
+
+  // 先に復元予定の設定を作成してから下書きを組み立てる（順序が重要）。
+  // 古いバックアップ(v1.0.1以前)にdraftが無い場合は、復元後の設定(mergedSettings)の
+  // 初期文章・気分初期値を使って新しい下書きを作成する。
+  const mergedSettings = mergeSettings(data.settings);
+  const restoredDraft = data.draft
+    ? normalizeDraft(data.draft)
+    : newDraftWithSettings(todayJST(), mergedSettings);
+  restoredDraft.mood = Number(restoredDraft.mood);
+
+  const restoredDiaries = data.diaries.map(normalizeDiaryEntry);
+  const kvRows = [
+    {key:'settings', value: mergedSettings},
+    {key:'draft', value: restoredDraft}
+  ];
+
+  try{
+    // clear と put を1トランザクション内で実行するため、
+    // 途中で失敗した場合はIndexedDBの仕組みにより自動的にロールバックされ、
+    // 現在のデータはそのまま保持される。
+    await idbRestoreAll(restoredDiaries, kvRows);
+
+    // トランザクション成功後にのみメモリ上のデータを更新する
+    Memory.diaries.clear();
+    restoredDiaries.forEach(entry=> Memory.diaries.set(entry.date, entry));
+    Memory.settings = mergedSettings;
+    Memory.draft = restoredDraft;
+    draftDirty = false;
+
+    renderSettingsForm();
+    renderHistoryList();
+    applyTheme();
+    applyHeadingsToScreen();
+    renderDraftToForm();
+    checkDateChangeNotice();
+    setSaveStatus('復元済み', false);
+    showToast('復元しました');
+  }catch(err){
+    // トランザクションが失敗しても、Memory上のデータはまだ書き換えていないため
+    // 画面・メモリともに復元前の状態のまま保たれる
+    showToast('復元に失敗しました。現在のデータは保持されています。');
+  }
+});
+
+// ---------- イベント登録（今日の画面） ----------
+document.getElementById('copyTopBtn').addEventListener('click', doCopy);
+document.getElementById('copyBottomBtn').addEventListener('click', doCopy);
+document.getElementById('saveDiaryBtn').addEventListener('click', saveTodayDiary);
+document.getElementById('newDiaryBtn').addEventListener('click', handleNewDiary);
+document.getElementById('previewBtn').addEventListener('click', ()=>{
+  const md = buildMarkdown(Memory.draft);
+  openModal(`
+    <h3>Markdownプレビュー</h3>
+    <pre class="mdPreview">${escapeHtml(md)}</pre>
+    <div class="btnRow">
+      <button class="primary" id="pvCopy">コピー</button>
+      <button id="pvClose">閉じる</button>
+    </div>
+  `, (root)=>{
+    root.querySelector('#pvCopy').addEventListener('click', async ()=>{
+      const ok = await copyText(md);
+      showToast(ok ? 'コピーしました' : 'コピーできませんでした。文章を長押ししてコピーしてください。');
+    });
+    root.querySelector('#pvClose').addEventListener('click', closeModal);
+  });
+});
+document.getElementById('saveMdBtn').addEventListener('click', ()=> saveMdFile(Memory.draft));
+document.getElementById('resetBtn').addEventListener('click', handleReset);
+
+document.getElementById('in_mood').addEventListener('input', (e)=>{
+  const value = Math.min(10, Math.max(1, Number(e.target.value) || 7));
+  document.getElementById('moodValLabel').textContent = value;
+  if(Memory.draft){
+    Memory.draft.mood = value;
+    draftDirty = true;
+    setSaveStatus('保存中…', false);
+    persistDraftDebounced();
+    updateCharCount();
+  }
+});
+
+// AutoSave バインド（気分は専用ハンドラで数値として保存するため対象外）
+AutoSave.bind(document.getElementById('in_did'), 'did');
+AutoSave.bind(document.getElementById('in_learn'), 'learn');
+AutoSave.bind(document.getElementById('in_idea'), 'idea');
+AutoSave.bind(document.getElementById('in_trouble'), 'trouble');
+AutoSave.bind(document.getElementById('in_tomorrow'), 'tomorrow');
+AutoSave.bind(document.getElementById('in_hitokoto'), 'hitokoto');
+
+// ---------- schemaVersion / マイグレーション ----------
+const migrations = {
+  // 例: 1 -> 2 になった場合はここに変換処理を追加する
+  // 2: (data) => { ...data, newField: 'x' }
+};
+
+function runMigrations(storedSchemaVersion, data){
+  let v = storedSchemaVersion || 1;
+  let out = data;
+  while(v < APP_CONFIG.schemaVersion){
+    v += 1;
+    if(migrations[v]) out = migrations[v](out);
+  }
+  return out;
+}
+
+// ---------- 起動処理 ----------
+async function boot(){
+  try{
+    if(navigator.storage && navigator.storage.persist){
+      try{ await navigator.storage.persist(); }catch(e){/* 無視して続行 */}
+    }
+
+    // 保護モード判定用フラグ
+    let protectedMode = false;
+
+    let kvMap = {};
+    try{
+      dbInstance = await openDB();
+      let kvRows = [];
+      try{ kvRows = await idbGetAll('kv'); }catch(e){ kvRows = []; protectedMode = true; }
+      kvRows.forEach(r=>{ kvMap[r.key] = r.value; });
+    }catch(e){
+      dbAvailable = false;
+      protectedMode = true;
+    }
+
+    try{
+      Memory.settings = mergeSettings(kvMap.settings);
+    }catch(e){
+      Memory.settings = defaultSettings();
+      protectedMode = true;
+    }
+
+    if(dbAvailable){
+      let diaryRows = [];
+      try{ diaryRows = await idbGetAll('diaries'); }catch(e){ diaryRows = []; dbAvailable = false; protectedMode = true; }
+      diaryRows.forEach(d=>{
+        if(d && d.date) Memory.diaries.set(d.date, d);
+      });
+    }
+
+    const t = todayJST();
+    try{
+      if(kvMap.draft && kvMap.draft.date){
+        Memory.draft = kvMap.draft;
+      }else{
+        Memory.draft = newDraft(t);
+      }
+    }catch(e){
+      Memory.draft = newDraft(t);
+      protectedMode = true;
+    }
+
+    Memory.loaded = true;
+    applyTheme();
+    bindSettingsInputs();
+    applyHeadingsToScreen();
+    renderDraftToForm();
+    checkDateChangeNotice();
+
+    const initialTab = (location.hash || '#today').replace('#','');
+    switchTab(['today','history','settings'].includes(initialTab) ? initialTab : 'today', false);
+
+    if(!dbAvailable){
+      setSaveStatus('端末に保存できません。文章をコピーして保管してください。', true);
+      showToast('端末に保存できません。文章をコピーして保管してください。');
+    }else if(protectedMode){
+      showToast('一部データの読み込みに問題がありました。保護モードで起動しました。');
+    }
+  }catch(err){
+    // アプリ全体が止まらないよう、最低限のドラフトで起動する
+    dbAvailable = false;
+    Memory.settings = defaultSettings();
+    Memory.draft = newDraft(todayJST());
+    Memory.loaded = true;
+    applyTheme();
+    bindSettingsInputs();
+    applyHeadingsToScreen();
+    renderDraftToForm();
+    showToast('初期化に失敗しました。オフラインの保護モードで起動しています。');
+  }
+}
+
+boot();
+
+// ホーム画面へのインストールに対応するためのService Worker登録。
+// 未対応ブラウザ（古いWebViewなど）では何もせず、既存動作に影響しない。
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+
+</script>
+</body>
+</html>
